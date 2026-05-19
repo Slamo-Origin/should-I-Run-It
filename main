@@ -1,0 +1,1046 @@
+```html
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Should I Run It? - LLM Hardware Diagnostics</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- FontAwesome for additional cyber icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- Google Fonts for crisp Monospace & Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;700&family=Plus+Jakarta+Sans:wght@400;500;700;800&display=swap" rel="stylesheet">
+  
+  <!-- LaTeX/MathJax for elegant rendering of the memory formula -->
+  <script>
+    window.MathJax = {
+      tex: {
+        inlineMath: [['$', '$'], ['\\(', '\\)']],
+        displayMath: [['$$', '$$'], ['\\[', '\\]']]
+      },
+      svg: {
+        fontCache: 'global'
+      }
+    };
+  </script>
+  <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+
+  <style>
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+    }
+    .font-mono-cyber {
+      font-family: 'Fira Code', monospace;
+    }
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #09091e;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1f1f45;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #10b981;
+    }
+    /* Cyber-grid backdrop animation */
+    @keyframes grid-pulse {
+      0% { opacity: 0.3; }
+      50% { opacity: 0.55; }
+      100% { opacity: 0.3; }
+    }
+    .grid-bg-pulse {
+      animation: grid-pulse 4s ease-in-out infinite;
+    }
+    /* Custom Range Slider styling for Webkit */
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      height: 18px;
+      width: 18px;
+      border-radius: 4px;
+      background: #10b981;
+      cursor: pointer;
+      box-shadow: 0 0 10px rgba(16, 185, 129, 0.8);
+      border: 1px solid #ffffff;
+      transition: background 0.15s, transform 0.1s;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      background: #059669;
+      transform: scale(1.1);
+    }
+    /* Custom Range Slider styling for Firefox */
+    input[type="range"]::-moz-range-thumb {
+      height: 18px;
+      width: 18px;
+      border-radius: 4px;
+      background: #10b981;
+      cursor: pointer;
+      box-shadow: 0 0 10px rgba(16, 185, 129, 0.8);
+      border: 1px solid #ffffff;
+      transition: background 0.15s, transform 0.1s;
+    }
+    input[type="range"]::-moz-range-thumb:hover {
+      background: #059669;
+      transform: scale(1.1);
+    }
+  </style>
+</head>
+<body class="bg-[#070714] text-slate-100 min-h-screen flex flex-col selection:bg-emerald-500 selection:text-black overflow-x-hidden relative">
+
+  <!-- Glow effect dynamically updated by script -->
+  <div id="ambient-glow" class="absolute inset-0 pointer-events-none transition-all duration-700 opacity-25 mix-blend-color-dodge z-0"
+       style="background: radial-gradient(circle 700px at 50% 250px, rgba(16,185,129,0.15), transparent 85%);">
+  </div>
+
+  <!-- Tech Grid Background -->
+  <div class="absolute inset-0 bg-[radial-gradient(rgba(24,24,64,0.75)_1px,transparent_1px)] [background-size:20px_20px] pointer-events-none opacity-45 z-0 grid-bg-pulse"></div>
+
+  <!-- Cyberpunk Top Header -->
+  <header class="border-b border-[#1b1b3a] bg-[#0c0c22]/90 backdrop-blur-md sticky top-0 z-50">
+    <div class="max-w-7xl mx-auto px-4 py-3.5 flex items-center justify-between">
+      <div class="flex items-center space-x-3">
+        <div class="relative flex items-center justify-center w-11 h-11 rounded border border-emerald-500/40 bg-emerald-950/20 shadow-[0_0_15px_rgba(16,185,129,0.15)]">
+          <i class="fa-solid fa-microchip text-emerald-400 text-lg animate-pulse"></i>
+          <div class="absolute -top-1 -right-1 w-2.5 h-2.5 bg-emerald-500 rounded-full animate-ping"></div>
+        </div>
+        <div>
+          <div class="flex items-center space-x-2">
+            <h1 class="text-xl md:text-2xl font-mono-cyber font-bold uppercase tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 via-emerald-300 to-amber-300">
+              SHOULD I RUN IT?
+            </h1>
+            <span class="bg-red-950 text-red-400 border border-red-500/30 text-[9px] font-mono-cyber px-1.5 py-0.5 rounded tracking-tighter uppercase animate-pulse">
+              HW-CHECKER
+            </span>
+          </div>
+          <p class="text-[10px] md:text-xs font-mono-cyber text-emerald-400/70 tracking-tight">
+            SYS_DIAGNOSTICS_HOST_V2.9 // LOCAL_LLM_HARDWARE_EVALUATOR
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center space-x-3">
+        <!-- Audio Feedback Toggle -->
+        <button id="toggle-sound-btn" onclick="toggleSound()" class="p-2.5 rounded border border-emerald-500/35 bg-emerald-950/20 text-emerald-400 shadow-[0_0_8px_rgba(16,185,129,0.1)] hover:bg-emerald-900/30 transition-all duration-200" title="Toggle audio alert diagnostics">
+          <i id="sound-icon" class="fa-solid fa-volume-high"></i>
+        </button>
+
+        <!-- Dynamic formula reveal trigger -->
+        <button onclick="toggleInfoModal()" class="p-2.5 rounded border border-slate-700 bg-slate-900/60 text-slate-300 hover:border-emerald-500/40 hover:text-emerald-400 transition-all flex items-center space-x-2 text-xs font-mono-cyber">
+          <i class="fa-solid fa-calculator text-amber-400"></i>
+          <span class="hidden md:inline">VIEW FORMULA</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main System Diagnostics Area -->
+  <main class="flex-grow max-w-7xl w-full mx-auto px-4 py-6 md:py-8 z-10 grid grid-cols-1 lg:grid-cols-12 gap-6 relative">
+    
+    <!-- Left Hand: Interactive Settings Module (7 Columns) -->
+    <section class="lg:col-span-7 space-y-6">
+      
+      <!-- Card 1: Hardware Specs -->
+      <div class="bg-[#0b0b1f]/90 border border-[#1b1b3a] rounded-xl p-5 md:p-6 shadow-[0_4px_30px_rgba(0,0,0,0.7)] backdrop-blur-sm relative overflow-hidden group">
+        <div class="absolute top-0 left-0 w-1.5 h-full bg-emerald-500/60"></div>
+        
+        <div class="flex items-center justify-between mb-4 border-b border-[#1b1b3a] pb-3">
+          <div class="flex items-center space-x-2.5">
+            <i class="fa-solid fa-gears text-emerald-400 text-base"></i>
+            <h2 class="font-mono-cyber text-xs md:text-sm font-bold text-slate-200 tracking-wider uppercase">
+              1. Hardware Profile Input
+            </h2>
+          </div>
+          <span class="text-[10px] font-mono-cyber text-emerald-400/60 bg-emerald-950/30 px-2 py-0.5 rounded border border-emerald-500/20">
+            HOST_SYS_VERIFY
+          </span>
+        </div>
+
+        <!-- Hardware Preset Dropdown -->
+        <div class="mb-5">
+          <div class="flex justify-between items-center mb-1.5">
+            <label class="block text-[11px] font-mono-cyber text-slate-400 uppercase tracking-wider">
+              Quick Select Rig Preset:
+            </label>
+            <span class="text-[10px] font-mono-cyber text-slate-500 italic">Select matches to update dials</span>
+          </div>
+          <div class="relative">
+            <select id="preset-select" onchange="applyPreset(this.value)" class="w-full bg-[#11112d] border border-slate-700 text-slate-200 font-mono-cyber text-xs rounded-lg p-3 outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-colors cursor-pointer appearance-none">
+              <!-- Dynamically populated -->
+            </select>
+            <div class="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-emerald-400 text-xs font-mono-cyber">
+              <i class="fa-solid fa-caret-down"></i>
+            </div>
+          </div>
+        </div>
+
+        <!-- Accelerator Architecture selector -->
+        <div class="mb-5">
+          <label class="block text-[11px] font-mono-cyber text-slate-400 mb-2.5 uppercase tracking-wider">
+            GPU Bus / Memory Interface Speed:
+          </label>
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-2" id="gpu-type-grid">
+            <!-- Populated dynamically to support easy highlighting -->
+          </div>
+        </div>
+
+        <!-- Slider 1: VRAM -->
+        <div class="space-y-3 mb-5 bg-[#090919] p-3.5 rounded-lg border border-slate-800/60">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-mono-cyber font-semibold tracking-wider text-slate-300 uppercase flex items-center">
+              <i class="fa-solid fa-microchip mr-2 text-emerald-400"></i> Allocated GPU VRAM
+            </span>
+            <span id="vram-display" class="text-emerald-400 font-mono-cyber text-base font-bold bg-[#11112d] px-2.5 py-0.5 rounded border border-emerald-500/35">
+              12 GB
+            </span>
+          </div>
+          
+          <div class="relative pt-1">
+            <input
+              type="range"
+              id="vram-slider"
+              min="4"
+              max="96"
+              step="2"
+              value="12"
+              oninput="handleVramSliderChange(this.value)"
+              class="w-full h-1.5 bg-[#141432] rounded-lg appearance-none cursor-pointer accent-emerald-400"
+            />
+            <div class="flex justify-between text-[10px] font-mono-cyber text-slate-500 px-1 mt-1">
+              <span>4GB (Steam Deck / Mini)</span>
+              <span>12GB (RTX 4070)</span>
+              <span>24GB (RTX 4090)</span>
+              <span>48GB (Dual Setup)</span>
+              <span>96GB (Mac / Studio)</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Slider 2: System RAM -->
+        <div class="space-y-3 bg-[#090919] p-3.5 rounded-lg border border-slate-800/60">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-mono-cyber font-semibold tracking-wider text-slate-300 uppercase">
+              <i class="fa-solid fa-memory mr-2 text-purple-400"></i> System RAM (Spillover Path)
+            </span>
+            <span id="ram-display" class="text-purple-400 font-mono-cyber text-base font-bold bg-[#11112d] px-2.5 py-0.5 rounded border border-slate-800">
+              16 GB
+            </span>
+          </div>
+          
+          <div class="relative pt-1">
+            <input
+              type="range"
+              id="ram-slider"
+              min="8"
+              max="128"
+              step="8"
+              value="16"
+              oninput="handleRamSliderChange(this.value)"
+              class="w-full h-1.5 bg-[#141432] rounded-lg appearance-none cursor-pointer accent-purple-400"
+            />
+            <div class="flex justify-between text-[10px] font-mono-cyber text-slate-500 px-1 mt-1">
+              <span>8GB</span>
+              <span>16GB (Typical)</span>
+              <span>32GB (Power user)</span>
+              <span>64GB</span>
+              <span>128GB (Pro Rig)</span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Card 2: Model Specifications -->
+      <div class="bg-[#0b0b1f]/90 border border-[#1b1b3a] rounded-xl p-5 md:p-6 shadow-[0_4px_30px_rgba(0,0,0,0.7)] backdrop-blur-sm relative overflow-hidden">
+        <div class="absolute top-0 left-0 w-1.5 h-full bg-amber-500/60"></div>
+
+        <div class="flex items-center justify-between mb-4 border-b border-[#1b1b3a] pb-3">
+          <div class="flex items-center space-x-2.5">
+            <i class="fa-solid fa-cubes text-amber-400"></i>
+            <h2 class="font-mono-cyber text-xs md:text-sm font-bold text-slate-100 tracking-wider uppercase">
+              2. LLM Model Selection
+            </h2>
+          </div>
+          <span class="text-[10px] font-mono-cyber text-amber-400/60 bg-amber-950/30 px-2 py-0.5 rounded border border-amber-500/20">
+            MODEL_SPECS
+          </span>
+        </div>
+
+        <!-- Model Size Toggle Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-5" id="model-cards-grid">
+          <!-- Populated dynamically via JS -->
+        </div>
+
+        <!-- Extra Highlighted Info Box -->
+        <div class="p-4 bg-[#12122b]/50 border border-[#1b1b3a] rounded-lg mb-5 flex items-start space-x-3">
+          <span class="text-xl">💡</span>
+          <div>
+            <span class="text-amber-400 font-mono-cyber text-xs font-bold block mb-1">PRO-TIP: QUANTIZATION VS ACCURACY</span>
+            <p class="text-xs text-slate-300 leading-relaxed font-sans">
+              A 4-bit quantized model (Q4_K_M) retains over 95% of original intelligence while requiring a whopping <span class="text-emerald-400 font-bold">75% less storage and VRAM</span>. It is the default baseline for consumer local LLM inference.
+            </p>
+          </div>
+        </div>
+
+        <!-- Precision Selection -->
+        <div class="mb-5 bg-[#090919] p-4 rounded-lg border border-slate-850">
+          <div class="flex items-center justify-between mb-2">
+            <label class="text-xs font-mono-cyber text-slate-400 uppercase tracking-wider flex items-center">
+              <i class="fa-solid fa-chart-line mr-1.5 text-amber-400"></i> Quantization Precision
+            </label>
+            <span class="text-[10px] font-mono-cyber text-slate-500">Determines weight size multiplier</span>
+          </div>
+          <div class="grid grid-cols-3 gap-2" id="quantization-grid">
+            <!-- Populated dynamically via JS -->
+          </div>
+        </div>
+
+        <!-- Slider 3: Context Window -->
+        <div class="space-y-3 bg-[#090919] p-4 rounded-lg border border-slate-850">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-mono-cyber font-semibold tracking-wider text-slate-300 uppercase">
+              Context Length Budget (KV Cache Size)
+            </span>
+            <span id="context-display" class="text-amber-400 font-mono-cyber text-base font-bold bg-[#11112d] px-2.5 py-0.5 rounded border border-amber-500/30">
+              8K Tokens
+            </span>
+          </div>
+          
+          <div class="relative pt-1">
+            <input
+              type="range"
+              id="context-slider"
+              min="2"
+              max="64"
+              step="2"
+              value="8"
+              oninput="handleContextSliderChange(this.value)"
+              class="w-full h-1.5 bg-[#141432] rounded-lg appearance-none cursor-pointer accent-amber-400"
+            />
+            <div class="flex justify-between text-[10px] font-mono-cyber text-slate-500 px-1 mt-1">
+              <span>2K Tokens (Chat)</span>
+              <span>8K (Default Context)</span>
+              <span>32K (RAG / Doc Search)</span>
+              <span>64K (Complex Coding)</span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+    </section>
+
+    <!-- Right Hand: Monitor Panel, Realtime Speeds & Terminal (5 Columns) -->
+    <section class="lg:col-span-5 flex flex-col space-y-6">
+      
+      <!-- Central "Status Monitor" Card -->
+      <div id="status-card" class="border rounded-xl p-5 md:p-6 flex flex-col justify-between transition-all duration-500 backdrop-blur-md relative overflow-hidden shadow-[0_4px_30px_rgba(0,0,0,0.5)]">
+        
+        <!-- Status indicator neon overlay decoration -->
+        <div id="status-accent-radial" class="absolute top-0 right-0 w-28 h-28 rounded-full filter blur-[45px] opacity-40 mix-blend-color-dodge transition-all duration-500"></div>
+
+        <div>
+          <!-- Header tracker -->
+          <div class="flex items-center justify-between mb-5 border-b border-slate-800/65 pb-2">
+            <span class="text-[10px] font-mono-cyber tracking-widest text-slate-400 uppercase">
+              ACTIVE_SYSTEM_STATUS
+            </span>
+            <span id="status-dot" class="w-3 h-3 rounded-full animate-pulse"></span>
+          </div>
+
+          <!-- Title Block -->
+          <div class="flex items-start space-x-3.5 mb-5">
+            <div class="text-3xl" id="status-icon">
+              <!-- Dynamically populated icon -->
+            </div>
+            <div>
+              <h3 id="status-label" class="font-mono-cyber text-2xl font-black uppercase tracking-wider leading-none">
+                VERDICT
+              </h3>
+              <p id="status-desc" class="text-xs text-slate-300 mt-2 font-sans leading-relaxed">
+                Evaluating physical memory channels...
+              </p>
+            </div>
+          </div>
+
+          <!-- Realtime Memory Allocation Gauge -->
+          <div class="space-y-2.5 mb-6 border-t border-slate-800/80 pt-4">
+            <div class="flex justify-between text-xs font-mono-cyber">
+              <span class="text-slate-400">Total Simulated Memory Need:</span>
+              <span id="total-allocated-mem" class="text-slate-100 font-bold">0.00 GB</span>
+            </div>
+            
+            <!-- Graphic progress representation split into Weights and Context -->
+            <div class="h-5 bg-slate-950/90 rounded border border-slate-800 flex overflow-hidden">
+              <div id="bar-weights" class="bg-cyan-500 h-full transition-all duration-500 flex items-center justify-center text-[9px] font-mono-cyber font-bold text-black" title="Model Weight Size">
+                WEIGHTS
+              </div>
+              <div id="bar-kvcache" class="bg-purple-500 h-full transition-all duration-500 flex items-center justify-center text-[9px] font-mono-cyber font-bold text-slate-100 border-l border-purple-400" title="Context KV Cache Overhead">
+                KV_CACHE
+              </div>
+            </div>
+
+            <!-- Labels -->
+            <div class="flex justify-between items-center text-[10px] font-mono-cyber text-slate-400 mt-1">
+              <span class="flex items-center"><span class="w-2.5 h-2.5 bg-cyan-500 rounded-sm mr-1.5 inline-block"></span> Weights: <span id="weight-breakdown" class="text-slate-200 ml-1">0.0 GB</span></span>
+              <span class="flex items-center"><span class="w-2.5 h-2.5 bg-purple-500 rounded-sm mr-1.5 inline-block"></span> KV Cache: <span id="kvcache-breakdown" class="text-slate-200 ml-1">0.0 GB</span></span>
+            </div>
+          </div>
+
+          <!-- Custom Bandwidth Info Panel (More Information Highlights) -->
+          <div class="bg-slate-950/80 border border-[#1b1b3a] rounded-lg p-3.5 mb-5">
+            <span class="text-[10px] font-mono-cyber tracking-widest text-slate-500 uppercase block mb-2">MEMORY BANDWIDTH PENALTY</span>
+            <div class="grid grid-cols-2 gap-2 text-[11px] font-mono-cyber">
+              <div class="bg-slate-900 p-2 rounded border border-slate-800">
+                <div class="text-slate-400">GPU VRAM Bus:</div>
+                <div id="gpu-bandwidth-text" class="text-emerald-400 font-bold mt-0.5">~1,008 GB/s</div>
+              </div>
+              <div class="bg-slate-900 p-2 rounded border border-slate-800">
+                <div class="text-slate-400">System RAM Bus:</div>
+                <div id="ram-bandwidth-text" class="text-rose-400 font-bold mt-0.5">~60 GB/s</div>
+              </div>
+            </div>
+            <p class="text-[10px] text-slate-400 mt-2 leading-relaxed">
+              * RAM spillovers drop calculation speed by up to <strong class="text-rose-400">15x</strong> due to DDR system bus speeds.
+            </p>
+          </div>
+
+          <!-- Physical limits specs box -->
+          <div class="space-y-3 bg-slate-950/60 border border-slate-800/85 rounded-lg p-4 font-mono-cyber text-xs">
+            <div class="flex justify-between border-b border-slate-900 pb-2">
+              <span class="text-slate-500">System Hardware Headroom:</span>
+              <span id="system-headroom" class="font-bold text-emerald-400">0.00 GB</span>
+            </div>
+            <div class="flex flex-col space-y-1">
+              <span class="text-slate-500">System Bottleneck Root:</span>
+              <span id="bottleneck-root" class="text-slate-300 text-[11px] leading-relaxed italic">None</span>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Telemetry Dial Gauge section -->
+        <div class="mt-6 border-t border-[#1b1b3a] pt-5">
+          <span class="text-[10px] font-mono-cyber tracking-widest text-slate-400 uppercase block mb-3">
+            PERFORMANCE_TELEMETRY
+          </span>
+          
+          <div class="flex items-center space-x-4">
+            <!-- Simulated Gauge Dial -->
+            <div class="relative w-16 h-16 flex-shrink-0">
+              <svg class="w-full h-full transform -rotate-90" viewBox="0 0 36 36">
+                <path class="text-slate-800" stroke-width="3.5" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"></path>
+                <path id="speedometer-path" class="text-emerald-400 transition-all duration-700" stroke-dasharray="0, 100" stroke-width="3.5" stroke-linecap="round" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"></path>
+              </svg>
+              <div id="speedometer-percent" class="absolute inset-0 flex items-center justify-center font-mono-cyber text-xs font-bold text-slate-100">0%</div>
+            </div>
+
+            <div>
+              <div class="text-[10px] font-mono-cyber text-slate-500 uppercase tracking-wider">Estimated Speed (Throughput):</div>
+              <div id="expected-speed-display" class="text-base md:text-lg font-mono-cyber font-bold text-emerald-400">
+                Evaluating...
+              </div>
+              <div class="text-[10px] text-slate-400 mt-0.5">Subject to memory bus bandwidth speeds</div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Live Log Terminal -->
+      <div class="bg-[#050510] border border-[#1b1b3a] rounded-xl overflow-hidden flex flex-col min-h-[220px] max-h-[300px] shadow-inner relative">
+        <div class="bg-[#0b0b1f] border-b border-[#1b1b3a] px-4 py-2.5 flex items-center justify-between">
+          <div class="flex items-center space-x-2">
+            <i class="fa-solid fa-terminal text-emerald-400 animate-pulse"></i>
+            <span class="font-mono-cyber text-xs font-semibold text-slate-300">Live Hardware Link Terminal</span>
+          </div>
+          <button onclick="clearLogs()" class="text-[10px] font-mono-cyber text-slate-500 hover:text-emerald-400 border border-slate-800 hover:border-emerald-500/20 px-1.5 py-0.5 rounded transition-all bg-[#141432]/45">
+            CLEAR
+          </button>
+        </div>
+
+        <div id="terminal-logs-container" class="p-3 font-mono-cyber text-[11px] overflow-y-auto space-y-1.5 flex-grow h-[180px]">
+          <!-- Populated by system actions -->
+        </div>
+
+        <!-- Blinking Terminal cursor indicator -->
+        <div class="absolute bottom-2.5 right-2.5 w-1.5 h-3.5 bg-emerald-500 animate-pulse pointer-events-none"></div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- LaTeX Formulas & Explanation Modal (Dynamic Info Trigger) -->
+  <div id="info-modal" class="hidden fixed inset-0 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+    <div class="bg-[#0b0b1f] border border-slate-700/80 rounded-xl max-w-lg w-full p-6 shadow-2xl relative">
+      <div class="absolute top-4 right-4">
+        <button onclick="toggleInfoModal()" class="text-slate-400 hover:text-white font-mono-cyber text-lg font-bold">✕</button>
+      </div>
+
+      <div class="flex items-center space-x-2.5 mb-4 border-b border-slate-800 pb-3">
+        <i class="fa-solid fa-calculator text-emerald-400 text-lg"></i>
+        <h3 class="font-mono-cyber text-sm font-bold text-slate-100 uppercase tracking-wider">
+          LLM Memory Allocation Math Formula
+        </h3>
+      </div>
+
+      <div class="space-y-4 font-sans text-xs text-slate-300 leading-relaxed">
+        <div>
+          <p class="mb-2">We compute total VRAM requirements using the following dynamic formula:</p>
+          <div class="bg-slate-950 p-3 rounded border border-slate-800 text-center text-sm font-mono-cyber py-4 text-emerald-400">
+            $$Required = (Weights \times Quant) + (Context \times KV\_Factor)$$
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 gap-3">
+          <div class="bg-slate-900/50 p-2.5 rounded border border-slate-850">
+            <strong class="text-emerald-400 font-mono-cyber block mb-0.5">1. Weight Footprint ($Weights \times Quant$)</strong>
+            Base weights are multiplied by quantization multiplier factor (e.g. $1.0\times$ for 4-bit, $1.5\times$ for 8-bit, $3.0\times$ for FP16).
+          </div>
+
+          <div class="bg-slate-900/50 p-2.5 rounded border border-slate-850">
+            <strong class="text-purple-400 font-mono-cyber block mb-0.5">2. KV Cache Buffer ($Context \times KV\_Factor$)</strong>
+            The memory occupied by past token activations. Scales directly with context size. Longer contexts require deep activation memory layers.
+          </div>
+
+          <div class="bg-slate-900/50 p-2.5 rounded border border-slate-850">
+            <strong class="text-amber-400 font-mono-cyber block mb-0.5">3. Spilled CPU RAM Penalty</strong>
+            When $Required > Effective\_VRAM$, we offload to DDR RAM. Performance drops rapidly because standard motherboard DDR bandwidth limits execution latency to crawling crawls.
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-6 pt-4 border-t border-slate-800 flex justify-end">
+        <button onclick="toggleInfoModal()" class="bg-emerald-500 text-black hover:bg-emerald-400 font-mono-cyber font-bold text-xs px-4 py-2 rounded transition-colors">
+          SYSTEM ACKNOWLEDGED
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer block -->
+  <footer class="border-t border-[#1b1b3a] bg-[#050510] py-4 mt-auto">
+    <div class="max-w-7xl mx-auto px-4 flex flex-col md:flex-row items-center justify-between text-[10px] font-mono-cyber text-slate-500">
+      <p class="tracking-wide text-center md:text-left">
+        © 2026 CYBERPUNK DIAGNOSTICS LABS. SCIENTIFIC LOCAL PERFORMANCE PREDICTION PLATFORM.
+      </p>
+      <div class="flex space-x-4 mt-2 md:mt-0 justify-center">
+        <span class="text-emerald-500/80"><i class="fa-solid fa-circle-check"></i> PIPELINES: READY</span>
+        <span class="text-amber-500/80"><i class="fa-solid fa-bolt"></i> BUS STATE: MEASURED</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Script logic for Vibe-Checker Engine -->
+  <script>
+    // System Data definitions
+    const MODELS = [
+      {
+        id: 'micro',
+        name: 'Micro size (e.g. Phi-3 / Llama-3.2 3B)',
+        params: '3 Billion params',
+        baseSizeGB: 2.2, // Quantized base weight
+        kvFactor: 0.08, // GB per 1k context
+        description: 'Blazing fast throughput. Perfect for edge, handheld, or older GPUs.'
+      },
+      {
+        id: 'standard',
+        name: 'Standard size (e.g. Llama-3 8B / Mistral 7B)',
+        params: '8 Billion params',
+        baseSizeGB: 4.8,
+        kvFactor: 0.22,
+        description: 'Standard recommendation. High accuracy, great developer utility.'
+      },
+      {
+        id: 'heavyweight',
+        name: 'Heavyweight (e.g. Llama-3 70B / Mixtral MoE)',
+        params: '70B / 8x7B MoE params',
+        baseSizeGB: 38.5,
+        kvFactor: 0.95,
+        description: 'Elite class logic reasoning. Workstation-level memory requirement.'
+      }
+    ];
+
+    const PRESETS = [
+      { name: 'Custom Setup Dial...', vram: 12, ram: 16, type: 'custom' },
+      { name: 'Steam Deck (Handheld - 6GB VRAM Allocation)', vram: 6, ram: 16, type: 'handheld' },
+      { name: 'GTX 1070/1080 (Classic 8GB)', vram: 8, ram: 16, type: 'gpu' },
+      { name: 'RTX 3060 / 4060 (Solid 12GB VRAM)', vram: 12, ram: 32, type: 'gpu' },
+      { name: 'RTX 4070 Ti / 4080 (Modern 16GB)', vram: 16, ram: 32, type: 'gpu' },
+      { name: 'RTX 3090/4090 Workstation (24GB VRAM)', vram: 24, ram: 64, type: 'gpu' },
+      { name: 'Dual Workstation Setup (48GB VRAM)', vram: 48, ram: 128, type: 'gpu' },
+      { name: 'Macbook Air M-Series (16GB Joint Unified)', vram: 12, ram: 16, type: 'unified' },
+      { name: 'Macbook Pro Max M-Series (64GB Joint Unified)', vram: 48, ram: 64, type: 'unified' },
+      { name: 'Mac Studio Ultra workstation (96GB Unified)', vram: 96, ram: 128, type: 'unified' }
+    ];
+
+    const QUANTIZATIONS = [
+      { id: 'Q4_K_M', multiplier: 1.0, title: '4-bit Standard', desc: 'Standard compression' },
+      { id: 'Q8_0', multiplier: 1.5, title: '8-bit Quantized', desc: 'Near-FP16 accuracy' },
+      { id: 'FP16', multiplier: 3.0, title: 'FP16 Lossless', desc: 'Unquantized parameters' }
+    ];
+
+    // Hardware interface speeds (simulated bandwidth metrics for highlights)
+    const ACCELERATORS = {
+      nvidia: { name: 'NVIDIA CUDA', bandwidth: '1,008 GB/s', ramBandwidth: '60 GB/s' },
+      amd: { name: 'AMD ROCm', bandwidth: '800 GB/s', ramBandwidth: '60 GB/s' },
+      apple_unified: { name: 'Apple Unified M-Series', bandwidth: '400 GB/s', ramBandwidth: '400 GB/s' },
+      intel: { name: 'Intel ARC', bandwidth: '512 GB/s', ramBandwidth: '50 GB/s' }
+    };
+
+    // Global application state
+    let state = {
+      vram: 12,
+      systemRam: 16,
+      modelId: 'standard',
+      contextTokens: 8, // in Thousands
+      quantization: 'Q4_K_M',
+      soundEnabled: true,
+      gpuType: 'nvidia',
+      presetName: 'RTX 3060 / 4060 (Solid 12GB VRAM)'
+    };
+
+    // Web Audio alert synthesizer
+    function playAudioTone(type) {
+      if (!state.soundEnabled) return;
+      try {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContext) return;
+        const ctx = new AudioContext();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        if (type === 'click') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(900, ctx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(100, ctx.currentTime + 0.08);
+          gain.gain.setValueAtTime(0.04, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.005, ctx.currentTime + 0.08);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.08);
+        } else if (type === 'warn') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(280, ctx.currentTime);
+          osc.frequency.setValueAtTime(390, ctx.currentTime + 0.06);
+          gain.gain.setValueAtTime(0.07, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.005, ctx.currentTime + 0.2);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.2);
+        } else if (type === 'error') {
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(140, ctx.currentTime);
+          osc.frequency.linearRampToValueAtTime(70, ctx.currentTime + 0.25);
+          gain.gain.setValueAtTime(0.1, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.005, ctx.currentTime + 0.25);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.25);
+        } else if (type === 'success') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(523, ctx.currentTime);
+          osc.frequency.setValueAtTime(659, ctx.currentTime + 0.08);
+          osc.frequency.setValueAtTime(784, ctx.currentTime + 0.16);
+          gain.gain.setValueAtTime(0.05, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.005, ctx.currentTime + 0.3);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.3);
+        }
+      } catch (e) {
+        console.warn("Audio Context initialization deferred:", e);
+      }
+    }
+
+    // Toggle diagnostics alert sound
+    function toggleSound() {
+      state.soundEnabled = !state.soundEnabled;
+      const soundIcon = document.getElementById('sound-icon');
+      const soundBtn = document.getElementById('toggle-sound-btn');
+      
+      if (state.soundEnabled) {
+        soundIcon.className = "fa-solid fa-volume-high";
+        soundBtn.className = "p-2.5 rounded border border-emerald-500/35 bg-emerald-950/20 text-emerald-400 shadow-[0_0_8px_rgba(16,185,129,0.1)] hover:bg-emerald-900/30 transition-all duration-200";
+        playAudioTone('click');
+      } else {
+        soundIcon.className = "fa-solid fa-volume-xmark";
+        soundBtn.className = "p-2.5 rounded border border-slate-800 bg-slate-950/50 text-slate-500 hover:bg-slate-900/10 transition-all duration-200";
+      }
+    }
+
+    // Modal view handlers
+    function toggleInfoModal() {
+      const modal = document.getElementById('info-modal');
+      modal.classList.toggle('hidden');
+      playAudioTone('click');
+      
+      // Request MathJax refresh inside container
+      if (typeof MathJax !== 'undefined') {
+        MathJax.typesetPromise();
+      }
+    }
+
+    // Diagnostics Logging to terminal
+    function addTerminalLog(text, type = 'info') {
+      const container = document.getElementById('terminal-logs-container');
+      const timestamp = new Date().toLocaleTimeString([], { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      
+      let prefix = '[INFO]';
+      let colorClass = 'text-cyan-400';
+      
+      if (type === 'warn') {
+        prefix = '[WARN]';
+        colorClass = 'text-amber-500';
+      } else if (type === 'error') {
+        prefix = '[ERR!]';
+        colorClass = 'text-rose-500';
+      } else if (type === 'success') {
+        prefix = '[ OK ]';
+        colorClass = 'text-emerald-400';
+      }
+
+      const logElement = document.createElement('div');
+      logElement.className = "flex items-start space-x-2 leading-relaxed font-mono-cyber text-[11px] border-b border-slate-950/50 pb-1";
+      logElement.innerHTML = `
+        <span class="text-slate-500 select-none">[${timestamp}]</span>
+        <span class="font-semibold ${colorClass}">${prefix}</span>
+        <span class="text-slate-300 flex-grow break-all">${text}</span>
+      `;
+      
+      container.appendChild(logElement);
+      container.scrollTop = container.scrollHeight;
+    }
+
+    function clearLogs() {
+      playAudioTone('click');
+      document.getElementById('terminal-logs-container').innerHTML = '';
+    }
+
+    // Dynamic UI builder/renderer
+    function initUI() {
+      // Build Preset Dropdown Options
+      const select = document.getElementById('preset-select');
+      select.innerHTML = PRESETS.map(preset => {
+        const extraLabel = preset.type !== 'custom' ? ` (${preset.vram}GB VRAM)` : '';
+        return `<option value="${preset.name}">${preset.name}${extraLabel}</option>`;
+      }).join('');
+      select.value = state.presetName;
+
+      // Build Accelerator Selector Grid
+      const gpuGrid = document.getElementById('gpu-type-grid');
+      gpuGrid.innerHTML = Object.entries(ACCELERATORS).map(([key, item]) => {
+        const isActive = state.gpuType === key;
+        const activeStyles = isActive 
+          ? 'border-emerald-400 bg-emerald-950/30 text-emerald-400 shadow-[0_0_10px_rgba(16,185,129,0.1)] font-bold' 
+          : 'border-[#1b1b3a] bg-[#11112d]/50 text-slate-400 hover:border-slate-700';
+        return `
+          <button onclick="setGpuType('${key}')" class="p-2.5 rounded-lg border font-mono-cyber text-[10px] tracking-wide transition-all ${activeStyles}">
+            ${item.name}
+          </button>
+        `;
+      }).join('');
+
+      // Build Model Grid Card View
+      const modelGrid = document.getElementById('model-cards-grid');
+      modelGrid.innerHTML = MODELS.map(m => {
+        const isActive = state.modelId === m.id;
+        const activeStyles = isActive 
+          ? 'border-amber-400 bg-amber-950/20 shadow-[0_0_12px_rgba(245,158,11,0.15)] font-bold' 
+          : 'border-[#1b1b3a] bg-[#11112d]/45 hover:border-slate-700 hover:bg-[#11112d]/70';
+        const dotStyle = isActive ? '<div class="absolute top-2.5 right-2.5 w-1.5 h-1.5 bg-amber-400 rounded-full animate-ping"></div>' : '';
+        
+        return `
+          <button onclick="setModelId('${m.id}')" class="p-4 rounded-lg border text-left flex flex-col justify-between transition-all duration-200 relative ${activeStyles}">
+            ${dotStyle}
+            <div>
+              <span class="text-[9px] font-mono-cyber font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-950 text-amber-400 border border-amber-500/20">
+                ${m.id}
+              </span>
+              <h3 class="font-mono-cyber text-xs font-bold text-slate-100 mt-2.5">
+                ${m.name.split(' (')[0]}
+              </h3>
+            </div>
+            <div class="mt-4 border-t border-[#1b1b3a] pt-2 w-full">
+              <div class="flex justify-between items-center text-[10px] font-mono-cyber text-slate-400">
+                <span>Weights Size:</span>
+                <span class="text-slate-200">${m.params}</span>
+              </div>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      // Build Quantization Precisions
+      const quantGrid = document.getElementById('quantization-grid');
+      quantGrid.innerHTML = QUANTIZATIONS.map(q => {
+        const isActive = state.quantization === q.id;
+        const activeStyles = isActive 
+          ? 'border-amber-400 bg-amber-950/20 text-amber-300 font-bold shadow-[0_0_8px_rgba(245,158,11,0.1)]' 
+          : 'border-[#1b1b3a] bg-[#11112d]/50 text-slate-400 hover:border-slate-700';
+        
+        return `
+          <button onclick="setQuantization('${q.id}')" class="p-2 rounded border text-center transition-all ${activeStyles}">
+            <div class="font-mono-cyber text-xs">${q.title.split(' ')[0]}</div>
+            <div class="text-[9px] text-slate-500 mt-0.5 leading-none">${q.desc}</div>
+          </button>
+        `;
+      }).join('');
+
+      runCalculationEngine();
+    }
+
+    // Engine Event Handlers
+    function setGpuType(type) {
+      playAudioTone('click');
+      state.gpuType = type;
+      addTerminalLog(`Switched accelerator interface type: ${ACCELERATORS[type].name}`, 'info');
+      initUI();
+    }
+
+    function setModelId(id) {
+      playAudioTone('click');
+      state.modelId = id;
+      addTerminalLog(`Target model size swapped: ${id.toUpperCase()}`, 'info');
+      initUI();
+    }
+
+    function setQuantization(qId) {
+      playAudioTone('click');
+      state.quantization = qId;
+      addTerminalLog(`Modified weights precision quantization level: ${qId}`, 'info');
+      initUI();
+    }
+
+    function applyPreset(presetName) {
+      const selected = PRESETS.find(p => p.name === presetName);
+      if (!selected) return;
+      state.presetName = selected.name;
+      
+      if (selected.type !== 'custom') {
+        state.vram = selected.vram;
+        state.systemRam = selected.ram;
+        
+        if (selected.name.includes('Macbook') || selected.name.includes('Mac Studio')) {
+          state.gpuType = 'apple_unified';
+        } else {
+          state.gpuType = 'nvidia';
+        }
+      }
+
+      // Sync elements directly before update
+      document.getElementById('vram-slider').value = state.vram;
+      document.getElementById('ram-slider').value = state.systemRam;
+      
+      addTerminalLog(`Rig configuration presets applied: [${presetName}]`, 'success');
+      initUI();
+    }
+
+    function handleVramSliderChange(val) {
+      state.vram = parseInt(val);
+      state.presetName = 'Custom Setup Dial...';
+      document.getElementById('preset-select').value = 'Custom Setup Dial...';
+      document.getElementById('vram-display').innerText = val + ' GB';
+      runCalculationEngine();
+    }
+
+    function handleRamSliderChange(val) {
+      state.systemRam = parseInt(val);
+      state.presetName = 'Custom Setup Dial...';
+      document.getElementById('preset-select').value = 'Custom Setup Dial...';
+      document.getElementById('ram-display').innerText = val + ' GB';
+      runCalculationEngine();
+    }
+
+    function handleContextSliderChange(val) {
+      state.contextTokens = parseInt(val);
+      document.getElementById('context-display').innerText = val + 'K Tokens';
+      runCalculationEngine();
+    }
+
+    // Verdict state tracker
+    let lastVerdictState = '';
+
+    // Engine Core Calculation logic
+    function runCalculationEngine() {
+      const currentModel = MODELS.find(m => m.id === state.modelId);
+      const quant = QUANTIZATIONS.find(q => q.id === state.quantization);
+
+      // 1. Calculate base weight footprint multiplier
+      const baseWeightSize = currentModel.baseSizeGB * quant.multiplier;
+
+      // 2. Compute dynamic context window KV Cache overhead
+      const kvCacheSize = currentModel.kvFactor * state.contextTokens * (state.quantization === 'FP16' ? 1.5 : 1.0);
+
+      // 3. Compute joint requirements
+      const totalRequired = parseFloat((baseWeightSize + kvCacheSize).toFixed(2));
+
+      // Display actual values in UI
+      document.getElementById('vram-display').innerText = state.vram + ' GB';
+      document.getElementById('ram-display').innerText = state.systemRam + ' GB';
+      document.getElementById('context-display').innerText = state.contextTokens + 'K Tokens';
+      document.getElementById('total-allocated-mem').innerText = totalRequired.toFixed(2) + ' GB';
+
+      // Allocation bar ratios
+      const weightsPercentage = Math.min(100, (baseWeightSize / totalRequired) * 100);
+      const kvPercentage = Math.min(100, (kvCacheSize / totalRequired) * 100);
+      
+      const barWeights = document.getElementById('bar-weights');
+      const barKVCache = document.getElementById('bar-kvcache');
+      
+      barWeights.style.width = `${weightsPercentage}%`;
+      barWeights.innerText = totalRequired > 4 ? `WEIGHTS (${baseWeightSize.toFixed(1)}G)` : 'W';
+      
+      barKVCache.style.width = `${kvPercentage}%`;
+      barKVCache.innerText = totalRequired > 4 ? `KV CACHE (${kvCacheSize.toFixed(1)}G)` : 'KV';
+
+      document.getElementById('weight-breakdown').innerText = `${baseWeightSize.toFixed(2)} GB`;
+      document.getElementById('kvcache-breakdown').innerText = `${kvCacheSize.toFixed(2)} GB`;
+
+      // Memory channels bandwidth update
+      const activeAccelerator = ACCELERATORS[state.gpuType];
+      document.getElementById('gpu-bandwidth-text').innerText = activeAccelerator.bandwidth;
+      document.getElementById('ram-bandwidth-text').innerText = activeAccelerator.ramBandwidth;
+
+      // System headroom & penalty logic
+      const effectiveVramCap = state.gpuType === 'apple_unified' ? state.vram * 0.85 : state.vram;
+      const physicalMemoryAvailable = effectiveVramCap + (state.systemRam * 0.5);
+
+      let verdict = 'GREEN';
+      let verdictLabel = 'FULL SEND';
+      let verdictColor = 'text-emerald-400';
+      let verdictBg = 'bg-emerald-950/30 border-emerald-500/45 shadow-[0_0_20px_rgba(16,185,129,0.1)]';
+      let radialGlow = 'rgba(16,185,129,0.18)';
+      let expectedSpeed = 'Fast (~45 tok/s)';
+      let speedValue = 45;
+      let bottleneck = 'None. Complete GPU-VRAM hardware channels active.';
+      let statusIconHtml = `<i class="fa-solid fa-circle-check text-emerald-400"></i>`;
+
+      if (totalRequired <= effectiveVramCap) {
+        verdict = 'GREEN';
+        if (state.modelId === 'micro') {
+          expectedSpeed = 'Blazing (~65 tok/s)';
+          speedValue = 92;
+        } else if (state.modelId === 'standard') {
+          expectedSpeed = 'Smooth (~42 tok/s)';
+          speedValue = 75;
+        } else {
+          expectedSpeed = 'Capable (~18 tok/s)';
+          speedValue = 45;
+        }
+      } else if (totalRequired <= physicalMemoryAvailable) {
+        verdict = 'AMBER';
+        verdictLabel = 'VIBE CHECK REQUIRED';
+        verdictColor = 'text-amber-400';
+        verdictBg = 'bg-amber-950/30 border-amber-500/45 shadow-[0_0_20px_rgba(245,158,11,0.1)]';
+        radialGlow = 'rgba(245,158,11,0.18)';
+        statusIconHtml = `<i class="fa-solid fa-triangle-exclamation text-amber-400"></i>`;
+
+        // Spill calculations
+        const spillVolume = totalRequired - effectiveVramCap;
+        const spillPenaltyRatio = spillVolume / totalRequired;
+        const penaltyMultiplier = Math.max(0.04, 1.0 - (spillPenaltyRatio * 3.8));
+
+        if (state.gpuType === 'apple_unified') {
+          expectedSpeed = `Sluggish (~${Math.max(4, Math.round(18 * penaltyMultiplier))} tok/s)`;
+          speedValue = Math.max(15, Math.round(40 * penaltyMultiplier));
+          bottleneck = 'Mac unified memory channel swap bottleneck. Latency reduced.';
+        } else {
+          expectedSpeed = `Chugging (~${Math.max(1, Math.round(10 * penaltyMultiplier))} tok/s)`;
+          speedValue = Math.max(5, Math.round(20 * penaltyMultiplier));
+          bottleneck = 'Motherboard RAM PCIe spillway bottleneck. Speeds drop heavily.';
+        }
+      } else {
+        verdict = 'RED';
+        verdictLabel = 'SYSTEM CRASH / OOM';
+        verdictColor = 'text-rose-500';
+        verdictBg = 'bg-rose-950/30 border-rose-500/45 shadow-[0_0_20px_rgba(244,63,94,0.15)]';
+        radialGlow = 'rgba(244,63,94,0.2)';
+        statusIconHtml = `<i class="fa-solid fa-circle-xmark text-rose-500"></i>`;
+        expectedSpeed = '0.00 tok/s (Out Of Memory Error)';
+        speedValue = 0;
+        bottleneck = 'Insufficent resources. System swap limit exceeded. Process killed.';
+      }
+
+      // Apply dynamic layout colors & states
+      const statusCard = document.getElementById('status-card');
+      statusCard.className = `border rounded-xl p-5 md:p-6 flex flex-col justify-between transition-all duration-500 backdrop-blur-md relative overflow-hidden shadow-[0_4px_30px_rgba(0,0,0,0.5)] ${verdictBg}`;
+      
+      const statusDot = document.getElementById('status-dot');
+      statusDot.className = `w-3 h-3 rounded-full animate-pulse ${
+        verdict === 'GREEN' ? 'bg-emerald-400 shadow-[0_0_8px_rgba(16,185,129,0.8)]' :
+        verdict === 'AMBER' ? 'bg-amber-400 shadow-[0_0_8px_rgba(245,158,11,0.8)]' :
+        'bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.8)]'
+      }`;
+
+      document.getElementById('status-accent-radial').style.background = verdict === 'GREEN' ? 'rgba(16,185,129,0.35)' : verdict === 'AMBER' ? 'rgba(245,158,11,0.35)' : 'rgba(244,63,94,0.35)';
+      document.getElementById('ambient-glow').style.background = `radial-gradient(circle 700px at 50% 250px, ${radialGlow}, transparent 85%)`;
+
+      document.getElementById('status-icon').innerHTML = statusIconHtml;
+      
+      const statusLabel = document.getElementById('status-label');
+      statusLabel.className = `font-mono-cyber text-2xl font-black uppercase tracking-wider leading-none ${verdictColor}`;
+      statusLabel.innerText = verdictLabel;
+
+      // Setup dynamic textual advice description
+      let systemDescription = '';
+      if (verdict === 'GREEN') {
+        systemDescription = `LLM weights and context allocated cleanly inside ultra-low latency memory buses. Perfect processing throughput guaranteed.`;
+      } else if (verdict === 'AMBER') {
+        const spillAmount = (totalRequired - effectiveVramCap).toFixed(1);
+        systemDescription = `Model will run safely but expect latency spikes. Approximately <strong class="text-amber-400">${spillAmount} GB spillover</strong> to system DDR memory lanes.`;
+      } else {
+        systemDescription = `OOM allocation failure! Model size + context cache exceeds available physical capacities. Model cannot boot without crashing.`;
+      }
+      document.getElementById('status-desc').innerHTML = systemDescription;
+
+      // Update speed display values
+      const speedometerPath = document.getElementById('speedometer-path');
+      speedometerPath.setAttribute('stroke-dasharray', `${speedValue}, 100`);
+      speedometerPath.className = `transition-all duration-700 ${verdictColor}`;
+      document.getElementById('speedometer-percent').innerText = `${speedValue}%`;
+
+      const speedDisplay = document.getElementById('expected-speed-display');
+      speedDisplay.className = `text-base md:text-lg font-mono-cyber font-bold ${verdictColor}`;
+      speedDisplay.innerText = expectedSpeed;
+
+      // Update bottleneck root displays
+      const headroom = (effectiveVramCap - totalRequired).toFixed(2);
+      const headroomEl = document.getElementById('system-headroom');
+      headroomEl.innerText = `${headroom} GB`;
+      headroomEl.className = `font-bold ${parseFloat(headroom) >= 0 ? 'text-emerald-400' : 'text-amber-400'}`;
+      document.getElementById('bottleneck-root').innerText = bottleneck;
+
+      // Generate simulation diagnostics terminal logs when states swap
+      if (lastVerdictState !== verdict) {
+        if (verdict === 'GREEN') {
+          playAudioTone('success');
+          addTerminalLog(`[STATE TRANSITION] Diagnostic System is optimal: FULL SEND state active.`, 'success');
+        } else if (verdict === 'AMBER') {
+          playAudioTone('warn');
+          addTerminalLog(`[STATE TRANSITION] System Spill warning: Offloading calculation layers.`, 'warn');
+        } else {
+          playAudioTone('error');
+          addTerminalLog(`[STATE TRANSITION] Critical Alert: Out of Memory failure detected.`, 'error');
+        }
+        lastVerdictState = verdict;
+      }
+    }
+
+    // Trigger loading configurations on window mount
+    window.onload = function() {
+      addTerminalLog("Local Hardware Diagnostic System loaded successfully.", "success");
+      addTerminalLog("Booting up memory calculation engine metrics...", "info");
+      initUI();
+    }
+  </script>
+</body>
+</html>
+
+```
